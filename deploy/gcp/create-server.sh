@@ -22,13 +22,22 @@ ZONE="${ZONE:-asia-south1-a}"
 NAME="${NAME:-salonhub-shifain}"
 MACHINE="${MACHINE:-e2-small}"           # 2 vCPU (shared), 2 GB; swap covers builds
 DISK_GB="${DISK_GB:-30}"
+AUTO_DEPLOY="${AUTO_DEPLOY:-false}"     # true: the server deploys itself (settings from Secret Manager)
+SALONHUB_BRANCH="${SALONHUB_BRANCH:-main}"
+SHIFAIN_BRANCH="${SHIFAIN_BRANCH:-main}"
 HERE="$(cd "$(dirname "$0")" && pwd)"
 
 gcloud config set project "$PROJECT_ID" >/dev/null
 echo "== Project $PROJECT_ID · zone $ZONE · $MACHINE · ${DISK_GB} GB disk"
 
 echo "== Turning on Compute Engine (first time takes a minute)"
-gcloud services enable compute.googleapis.com
+gcloud services enable compute.googleapis.com secretmanager.googleapis.com
+
+echo "== Let the server read its settings from Secret Manager"
+NUMBER="$(gcloud projects describe "$PROJECT_ID" --format='value(projectNumber)')"
+gcloud projects add-iam-policy-binding "$PROJECT_ID" \
+  --member "serviceAccount:${NUMBER}-compute@developer.gserviceaccount.com" \
+  --role roles/secretmanager.secretAccessor --condition=None >/dev/null
 
 echo "== Static IP address"
 if ! gcloud compute addresses describe "$NAME-ip" --region "$REGION" >/dev/null 2>&1; then
@@ -59,6 +68,8 @@ if ! gcloud compute instances describe "$NAME" --zone "$ZONE" >/dev/null 2>&1; t
     --boot-disk-size "${DISK_GB}GB" --boot-disk-type pd-balanced \
     --address "$IP" --network-tier PREMIUM --tags web \
     --shielded-secure-boot --shielded-vtpm --shielded-integrity-monitoring \
+    --scopes cloud-platform \
+    --metadata "auto-deploy=$AUTO_DEPLOY,salonhub-branch=$SALONHUB_BRANCH,shifain-branch=$SHIFAIN_BRANCH" \
     --metadata-from-file startup-script="$HERE/startup.sh"
   gcloud compute disks add-resource-policies "$NAME" --zone "$ZONE" --resource-policies "$NAME-daily"
 else
