@@ -51,13 +51,33 @@ write_secret() { # name file
   if secret "$1" > "$tmp" && [ -s "$tmp" ]; then mv "$tmp" "$2"; log "settings: $1 -> $2"; else rm -f "$tmp"; fail "secret $1 is missing or unreadable"; fi
 }
 write_secret salonhub-root-env     "$APPS/salonhub/.env"
-write_secret salonhub-backend-env  "$APPS/salonhub/backend/.env"
-write_secret salonhub-frontend-env "$APPS/salonhub/frontend/.env"
 write_secret shifain-env           "$APPS/shifain/.env"
+# SalonHub's own settings may not be stored yet. Until they are, run Shifain
+# alone: SalonHub's backend is neither built nor started.
+SALONHUB=yes
+for pair in salonhub-backend-env:backend/.env salonhub-frontend-env:frontend/.env; do
+  name="${pair%%:*}"; file="$APPS/salonhub/${pair#*:}"; tmp="$(mktemp)"
+  if secret "$name" > "$tmp" 2>/dev/null && [ -s "$tmp" ]; then mv "$tmp" "$file"; log "settings: $name -> $file"
+  else rm -f "$tmp"; SALONHUB=no; log "settings: $name not stored yet"; fi
+done
+if [ "$SALONHUB" = no ]; then
+  # Compose needs the file to exist even for a service it does not start.
+  [ -f "$APPS/salonhub/backend/.env" ] || : > "$APPS/salonhub/backend/.env"
+fi
 umask 022
 
-log "building and starting (the first build takes ~15 minutes)"
-if ! (cd "$APPS/salonhub" && ./deploy/update.sh) > /var/log/app-deploy-build.log 2>&1; then
+if [ "$SALONHUB" = yes ]; then
+  log "building and starting everything (the first build takes ~15 minutes)"
+  build() { cd "$APPS/salonhub" && ./deploy/update.sh; }
+else
+  log "SalonHub settings missing: building and starting Shifain only"
+  build() {
+    cd "$APPS/salonhub" || return 1
+    docker compose build shifain && docker compose build web \
+      && docker compose up -d --no-deps shifain web && docker image prune -f >/dev/null
+  }
+fi
+if ! build > /var/log/app-deploy-build.log 2>&1; then
   tail -n 30 /var/log/app-deploy-build.log | while IFS= read -r l; do log "build: $l"; done
   fail "build or start failed (full log: /var/log/app-deploy-build.log)"
 fi
@@ -71,6 +91,6 @@ check() { # host path
   log "health https://$1$2 -> ${code:-no answer}"
 }
 sleep 20
-[ -n "${DOMAIN:-}" ] && check "$DOMAIN" /health
+[ "$SALONHUB" = yes ] && [ -n "${DOMAIN:-}" ] && check "$DOMAIN" /health
 [ -n "${SHIFAIN_DOMAIN:-}" ] && check "$SHIFAIN_DOMAIN" /api/health
 log "DONE"
