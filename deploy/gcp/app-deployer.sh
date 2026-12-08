@@ -12,7 +12,11 @@ while true; do
     # Always run the newest copy of the deploy script.
     script=/opt/apps/salonhub/deploy/gcp/app-deploy.sh
     [ -x "$script" ] || script="$(dirname "$0")/app-deploy.sh"
-    if "$script"; then echo "$rev" > "$STATE"; else echo "$rev" > "$STATE.failed"; echo "$rev" > "$STATE"; fi
+    # Run a copy: the deploy checks out new code, and bash must not read a file
+    # that changes under it.
+    copy="$(mktemp)"; cp "$script" "$copy"
+    if bash "$copy"; then echo "$rev" > "$STATE"; else echo "$rev" > "$STATE.failed"; echo "$rev" > "$STATE"; fi
+    rm -f "$copy"
   fi
   sleep 30
 done

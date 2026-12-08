@@ -40,6 +40,8 @@ if [ "$(meta auto-deploy || true)" = "true" ]; then
   if [ ! -d /opt/apps/salonhub/.git ]; then
     git clone -q --branch "$branch" https://github.com/carohitkataria/SalonApp4.1.git /opt/apps/salonhub
   fi
+  # Newest deploy scripts at every boot.
+  git -C /opt/apps/salonhub fetch -q origin "$branch" && git -C /opt/apps/salonhub reset -q --hard "origin/$branch" || true
   cat > /etc/systemd/system/app-deployer.service <<'UNIT'
 [Unit]
 Description=Deploy SalonHub + Shifain when the deploy-rev metadata changes
