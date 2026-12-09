@@ -22,6 +22,7 @@ ZONE="${ZONE:-asia-south1-a}"
 NAME="${NAME:-salonhub-shifain}"
 MACHINE="${MACHINE:-e2-small}"           # 2 vCPU (shared), 2 GB; swap covers builds
 DISK_GB="${DISK_GB:-30}"
+SNAPSHOTS="${SNAPSHOTS:-false}"         # true: daily disk snapshots kept 7 days (costs extra)
 AUTO_DEPLOY="${AUTO_DEPLOY:-false}"     # true: the server deploys itself (settings from Secret Manager)
 SALONHUB_BRANCH="${SALONHUB_BRANCH:-main}"
 SHIFAIN_BRANCH="${SHIFAIN_BRANCH:-main}"
@@ -53,11 +54,13 @@ if ! gcloud compute firewall-rules describe allow-web >/dev/null 2>&1; then
     --description "HTTP and HTTPS for Caddy (SalonHub + Shifain)"
 fi
 
+if [ "$SNAPSHOTS" = true ]; then
 echo "== Daily disk snapshots, kept 7 days (a whole-server backup)"
 if ! gcloud compute resource-policies describe "$NAME-daily" --region "$REGION" >/dev/null 2>&1; then
   gcloud compute resource-policies create snapshot-schedule "$NAME-daily" \
     --region "$REGION" --daily-schedule --start-time 21:00 \
     --max-retention-days 7 --on-source-disk-delete keep-auto-snapshots
+fi
 fi
 
 echo "== The server"
@@ -71,7 +74,9 @@ if ! gcloud compute instances describe "$NAME" --zone "$ZONE" >/dev/null 2>&1; t
     --scopes cloud-platform \
     --metadata "auto-deploy=$AUTO_DEPLOY,salonhub-branch=$SALONHUB_BRANCH,shifain-branch=$SHIFAIN_BRANCH" \
     --metadata-from-file startup-script="$HERE/startup.sh"
-  gcloud compute disks add-resource-policies "$NAME" --zone "$ZONE" --resource-policies "$NAME-daily"
+  if [ "$SNAPSHOTS" = true ]; then
+    gcloud compute disks add-resource-policies "$NAME" --zone "$ZONE" --resource-policies "$NAME-daily"
+  fi
 else
   echo "   $NAME already exists; leaving it as it is."
 fi

@@ -22,8 +22,11 @@ setup as [DEPLOYMENT.md](DEPLOYMENT.md), just on Google Cloud instead of AWS.
 | e2-small server (2 vCPU shared, 2 GB) | about $15 |
 | Static IP | about $3.6 |
 | 30 GB balanced disk | about $3 |
-| Daily snapshots, kept 7 days | under $1 |
-| **Total for both sites** | **about $22–25** |
+| **Total for both sites** | **about $22** |
+
+Daily disk snapshots are off by default (`SNAPSHOTS=true` turns them on, under $1 a month).
+The data lives in MongoDB Atlas and the code and settings can be redeployed, so the
+server's own disk holds nothing that cannot be rebuilt.
 
 New Google Cloud accounts get $300 of free credit for 90 days.
 
@@ -58,7 +61,7 @@ The script does five things:
 1. Turns on Compute Engine.
 2. Reserves a **static IP**.
 3. Opens ports 80 and 443.
-4. Schedules **daily disk snapshots**, kept 7 days.
+4. Schedules **daily disk snapshots**, kept 7 days, only with `SNAPSHOTS=true`.
 5. Creates `salonhub-shifain`: Ubuntu 24.04, `e2-small`, 30 GB, Mumbai.
 
 At first boot the server installs Docker, 2 GB of swap and automatic security updates
@@ -148,7 +151,7 @@ On Render, **suspend** the Shifain service first and delete it a week later.
 | Logs | server | `cd ~/salonhub && docker compose logs -f --tail=200 backend` (or `shifain`, `web`) |
 | Restart one app | server | `docker compose restart shifain` |
 | Stop / start the whole server | Cloud Shell | `gcloud compute instances stop salonhub-shifain --zone asia-south1-a` (`start` to resume; the IP stays) |
-| Restore yesterday's server | Console | **Compute Engine → Snapshots** → pick one → **Create instance** |
+| Restore yesterday's server (only with `SNAPSHOTS=true`) | Console | **Compute Engine → Snapshots** → pick one → **Create instance** |
 | Bigger machine | Cloud Shell | stop it, then `gcloud compute instances set-machine-type salonhub-shifain --zone asia-south1-a --machine-type e2-medium`, then start |
 
 ## Troubleshooting (Google Cloud specific)
