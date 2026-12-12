@@ -1,5 +1,7 @@
 # Deploying SalonHub and Shifain on one AWS server
 
+> **Moving to Google Cloud instead?** Use [DEPLOY_GCP.md](DEPLOY_GCP.md). It runs this same setup on a Compute Engine server and refers back here for the shared steps.
+
 Both websites run on one small server, for about **$12 a month** in total:
 
 ```

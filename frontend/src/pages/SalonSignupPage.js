@@ -7,6 +7,7 @@ import { Label } from '@/components/ui/label';
 import { toast } from 'sonner';
 import { Scissors, MapPin, Phone, Mail, User, Building, CreditCard, Lock, Eye, EyeOff, Users } from 'lucide-react';
 import { motion } from 'framer-motion';
+import { trackEvent } from '@/components/SiteTracking';
 
 const BACKEND_URL = process.env.REACT_APP_BACKEND_URL;
 const API = `${BACKEND_URL}/api`;
@@ -99,6 +100,7 @@ export default function SalonSignupPage() {
     try {
       await axios.post(`${API}/salon/register`, formData);
       toast.success('Salon registered successfully!');
+      trackEvent('sign_up', { method: 'salon_signup' });
       toast.info('You can now login with your password');
       navigate('/salon/login', { state: { phone: formData.phone } });
     } catch (error) {

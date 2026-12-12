@@ -29,7 +29,7 @@ ADMIN_IDENTIFIER = "admin"
 ADMIN_PASSWORD = "salon123"
 
 # MongoDB connection
-MONGO_URL = os.getenv("MONGO_URL", "mongodb+srv://carohitkataria_db_user:BqdaSfoiBeHWNKTT@salonhub.s3udxut.mongodb.net/salonhub?retryWrites=true&w=majority")
+MONGO_URL = os.environ["MONGO_URL"]  # never hard-code credentials; set it in the shell
 DB_NAME = os.getenv("DB_NAME", "salonhub")
 
 def get_mongo_client():

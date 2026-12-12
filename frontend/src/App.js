@@ -68,6 +68,7 @@ import SalonOrderDetailPage from '@/pages/salon/SalonOrderDetailPage';
 import SalonCustomerOrdersPage from '@/pages/salon/SalonCustomerOrdersPage';
 import StaffSettingsPage from '@/pages/salon/StaffSettingsPage';
 
+import SiteTracking from '@/components/SiteTracking';
 import '@/App.css';
 
 function App() {
@@ -83,6 +84,7 @@ function App() {
             <div className="App">
               <Toaster position="top-center" richColors />
               <BrowserRouter>
+                <SiteTracking />
                 <Routes>
                   {/* Landing Page */}
                   <Route path="/" element={<LandingPage />} />
