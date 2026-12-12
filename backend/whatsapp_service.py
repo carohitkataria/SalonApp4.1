@@ -138,6 +138,19 @@ async def _meta_post(payload: Dict[str, Any], salon_id: Optional[str] = None) ->
     anywhere (so the wider system still works without Meta configured).
     """
     phone_number_id, token, _waba_id = await _resolve_meta_creds(salon_id)
+    result = await _meta_post_raw(payload, phone_number_id, token)
+    # Platform inbox: keep every send that went out on SalonHub's default number
+    # (salons without their own WhatsApp), tagged with the sending salon.
+    if phone_number_id == (os.environ.get("META_WA_PHONE_NUMBER_ID") or None):
+        try:
+            from platform_whatsapp_inbox import record_outgoing
+            await record_outgoing(payload, result, salon_id)
+        except Exception as _e:
+            logger.warning(f"[Meta WA] platform inbox log failed: {_e}")
+    return result
+
+
+async def _meta_post_raw(payload: Dict[str, Any], phone_number_id: Optional[str], token: Optional[str]) -> Dict[str, Any]:
     if not (phone_number_id and token):
         logger.warning("[Meta WA] send skipped — no Meta creds (salon or env), returning mock")
         return {"status": "mock", "provider": "meta", "reason": "not_configured"}

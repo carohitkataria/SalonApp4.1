@@ -16,7 +16,7 @@ import {
   Shield, LogOut, Loader2, Crown, Search, Building2, Users, IndianRupee,
   AlertTriangle, Check, X, Eye, Pause, Play, Settings2, ArrowLeft, History,
   Clock, BadgePercent, Megaphone, BarChart3, Package, Tag, RefreshCw,
-  MessageCircle, LifeBuoy, CalendarDays,
+  MessageCircle, LifeBuoy, CalendarDays, Menu, Inbox, FileText,
 } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
@@ -29,6 +29,30 @@ import SuppliersTab from '@/components/platform/SuppliersTab';
 import TemplateLibraryTab from '@/components/platform/TemplateLibraryTab';
 import HelpCenterTab from '@/components/platform/HelpCenterTab';
 import FestivalCalendarTab from '@/components/platform/FestivalCalendarTab';
+import WhatsAppInboxTab from '@/components/platform/WhatsAppInboxTab';
+
+/* Hamburger menu: sections grouped by what the owner is doing. */
+const NAV_GROUPS = [
+  { label: 'Overview', items: [{ id: 'analytics', label: 'Analytics', icon: BarChart3 }] },
+  { label: 'Businesses', items: [
+    { id: 'salons', label: 'Salons', icon: Building2 },
+    { id: 'suppliers', label: 'Suppliers', icon: Package },
+  ] },
+  { label: 'WhatsApp', items: [
+    { id: 'wa_inbox', label: 'WhatsApp inbox', icon: Inbox, badge: 'wa' },
+    { id: 'whatsapp', label: 'Number requests', icon: MessageCircle },
+    { id: 'templates', label: 'Template library', icon: FileText },
+    { id: 'broadcast', label: 'Broadcast', icon: Megaphone },
+  ] },
+  { label: 'Marketing', items: [
+    { id: 'discounts', label: 'Discount codes', icon: Tag },
+    { id: 'festivals', label: 'Festival calendar', icon: CalendarDays },
+  ] },
+  { label: 'Support', items: [{ id: 'help', label: 'Help center', icon: LifeBuoy }] },
+];
+const NAV_ITEMS = NAV_GROUPS.flatMap((g) => g.items);
+const lsGet = (k, d) => { try { const v = localStorage.getItem(k); return v === null ? d : v; } catch { return d; } };
+const lsSet = (k, v) => { try { localStorage.setItem(k, v); } catch { /* private mode */ } };
 
 const BACKEND_URL = process.env.REACT_APP_BACKEND_URL;
 const API = `${BACKEND_URL}/api`;
@@ -80,7 +104,15 @@ export default function PlatformDashboardPage() {
 
   const [me, setMe] = useState(null);
   const [loading, setLoading] = useState(true);
-  const [tab, setTab] = useState('salons'); // salons | suppliers | discounts | analytics | broadcast
+  const [tab, setTabState] = useState(() => {
+    const saved = lsGet('platform_tab', 'salons');
+    return NAV_ITEMS.some((i) => i.id === saved) ? saved : 'salons';
+  });
+  const isDesktop = () => typeof window !== 'undefined' && window.innerWidth >= 1024;
+  const [navOpen, setNavOpen] = useState(() => isDesktop() && lsGet('platform_nav', '1') === '1');
+  const [waUnread, setWaUnread] = useState(0);
+  const setTab = (id) => { setTabState(id); lsSet('platform_tab', id); if (!isDesktop()) setNavOpen(false); };
+  const toggleNav = () => setNavOpen((o) => { if (isDesktop()) lsSet('platform_nav', o ? '0' : '1'); return !o; });
 
   // Salon table state
   const [salons, setSalons] = useState([]);
@@ -162,6 +194,16 @@ export default function PlatformDashboardPage() {
     }
   }, [headers]);
   useEffect(() => { if (tab === 'whatsapp') fetchWaRequests(); }, [tab, fetchWaRequests]);
+  // Unread customer replies on the default WhatsApp number (badge on the menu).
+  useEffect(() => {
+    if (!token) return undefined;
+    let alive = true;
+    const load = () => axios.get(`${API}/platform/wa-inbox/summary`, { headers })
+      .then((r) => { if (alive) setWaUnread(r.data.unread_threads || 0); }).catch(() => {});
+    load();
+    const t = setInterval(load, 30000);
+    return () => { alive = false; clearInterval(t); };
+  }, [token, headers]);
 
   // Open the Meta connect modal — owner pastes WABA / Phone Number ID / token.
   const openWhatsappModal = async (row) => {
@@ -654,8 +696,13 @@ export default function PlatformDashboardPage() {
     <div className="min-h-screen bg-background">
       {/* Top nav */}
       <div className="border-b border-border bg-background/60 backdrop-blur sticky top-0 z-10">
-        <div className="max-w-7xl mx-auto px-4 py-3 flex items-center justify-between">
+        <div className="px-4 py-3 flex items-center justify-between">
           <div className="flex items-center gap-3">
+            <button type="button" onClick={toggleNav} aria-label="Menu" title="Menu" data-testid="platform-nav-toggle"
+              className="relative w-9 h-9 rounded-xl border border-border hover:bg-muted/60 flex items-center justify-center text-foreground">
+              <Menu className="w-5 h-5" />
+              {waUnread > 0 && !navOpen && <span className="absolute -top-1 -right-1 min-w-[18px] h-[18px] px-1 rounded-full bg-emerald-500 text-white text-[10px] font-bold flex items-center justify-center">{waUnread}</span>}
+            </button>
             <div className="w-9 h-9 rounded-xl bg-primary/10 border border-primary/30 flex items-center justify-center">
               <Shield className="w-5 h-5 text-primary" />
             </div>
@@ -675,39 +722,30 @@ export default function PlatformDashboardPage() {
           </div>
         </div>
 
-        {/* Section tabs */}
-        <div className="max-w-7xl mx-auto px-4 flex gap-1 overflow-x-auto">
-          {[
-            { id: 'salons', label: 'Salons', icon: Building2 },
-            { id: 'whatsapp', label: 'WhatsApp requests', icon: MessageCircle },
-            { id: 'templates', label: 'Template library', icon: MessageCircle },
-            { id: 'suppliers', label: 'Suppliers', icon: Package },
-            { id: 'discounts', label: 'Discount codes', icon: Tag },
-            { id: 'analytics', label: 'Analytics', icon: BarChart3 },
-            { id: 'broadcast', label: 'Broadcast', icon: Megaphone },
-            { id: 'help', label: 'Help center', icon: LifeBuoy },
-            { id: 'festivals', label: 'Festival calendar', icon: CalendarDays },
-          ].map(t => (
-            <button
-              key={t.id}
-              onClick={() => !t.disabled && setTab(t.id)}
-              disabled={t.disabled}
-              className={`px-4 py-2 text-xs uppercase tracking-widest font-bold flex items-center gap-1.5 border-b-2 transition-colors whitespace-nowrap
-                ${tab === t.id
-                  ? 'border-amber-400 text-primary'
-                  : t.disabled
-                    ? 'border-transparent text-muted-foreground/60 cursor-not-allowed'
-                    : 'border-transparent text-muted-foreground hover:text-foreground'}`}
-              title={t.disabled ? 'Coming in Phase 6 / Part B' : undefined}
-            >
-              <t.icon className="w-3.5 h-3.5" /> {t.label}
-              {t.disabled && <span className="ml-1 text-[9px] text-muted-foreground/60">soon</span>}
-            </button>
-          ))}
-        </div>
       </div>
 
-      <div className="max-w-7xl mx-auto px-4 py-6">
+      <div className="flex">
+        {navOpen && <div className="fixed inset-0 bg-black/40 z-20 lg:hidden" onClick={() => setNavOpen(false)} />}
+        <aside data-testid="platform-nav"
+          className={`${navOpen ? 'translate-x-0' : '-translate-x-full lg:hidden'} fixed lg:sticky top-[61px] left-0 z-30 h-[calc(100vh-61px)] w-64 shrink-0 overflow-y-auto border-r border-border bg-background transition-transform`}>
+          <nav className="p-3 space-y-4">
+            {NAV_GROUPS.map((g) => (
+              <div key={g.label}>
+                <div className="px-3 pb-1 text-[10px] uppercase tracking-widest font-bold text-muted-foreground/70">{g.label}</div>
+                {g.items.map((it) => (
+                  <button key={it.id} type="button" onClick={() => setTab(it.id)} data-testid={`platform-nav-${it.id}`}
+                    className={`w-full flex items-center gap-2.5 px-3 py-2 rounded-lg text-sm font-medium transition-colors ${tab === it.id ? 'bg-primary/10 text-primary' : 'text-foreground/80 hover:bg-muted/60 hover:text-foreground'}`}>
+                    <it.icon className="w-4 h-4 shrink-0" />
+                    <span className="flex-1 text-left">{it.label}</span>
+                    {it.badge === 'wa' && waUnread > 0 && <span className="min-w-[20px] h-5 px-1.5 rounded-full bg-emerald-500 text-white text-[11px] font-bold flex items-center justify-center">{waUnread}</span>}
+                  </button>
+                ))}
+              </div>
+            ))}
+          </nav>
+        </aside>
+        <main className="flex-1 min-w-0">
+      <div className={`${tab === 'wa_inbox' ? 'max-w-none' : 'max-w-7xl'} mx-auto px-4 py-6`}>
         {tab === 'salons' && (
           <>
             {/* Search + filter */}
@@ -894,6 +932,9 @@ export default function PlatformDashboardPage() {
         {tab === 'broadcast' && <BroadcastTab headers={headers} />}
         {tab === 'help' && <HelpCenterTab headers={headers} />}
         {tab === 'festivals' && <FestivalCalendarTab headers={headers} />}
+        {tab === 'wa_inbox' && <WhatsAppInboxTab headers={headers} onUnread={setWaUnread} />}
+      </div>
+        </main>
       </div>
 
       <OverrideModals
