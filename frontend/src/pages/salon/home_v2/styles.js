@@ -706,27 +706,30 @@ export const HOME_V2_CSS = `
 .shv2-drawer.newapt .catalog{flex:1 1 auto;min-width:0;overflow-y:auto;padding:2px 4px 2px 2px}
 .shv2-drawer.newapt .cat-lbl{font-size:9.5px;font-weight:800;letter-spacing:.4px;text-transform:uppercase;color:var(--muted-2);margin:8px 0 6px}
 .shv2-drawer.newapt .cat-lbl:first-child{margin-top:0}
-.shv2-drawer.newapt .svc-sub{display:grid;grid-template-columns:repeat(auto-fill,minmax(160px,1fr));gap:9px}
+.shv2-drawer.newapt .svc-sub{display:grid;grid-template-columns:repeat(auto-fill,minmax(176px,1fr));gap:10px}
 .shv2-drawer.newapt .mem-sub{display:grid;grid-template-columns:repeat(auto-fill,minmax(212px,1fr));gap:9px}
 .shv2-drawer.newapt .prod-sub{display:flex;flex-wrap:wrap;gap:8px}
 .shv2-drawer.newapt .cat-empty{color:var(--muted-2);font-size:12px;padding:10px 2px;font-weight:600}
-.shv2-drawer.newapt .svc-card{position:relative;display:flex;gap:9px;align-items:center;border:1.5px solid var(--line);border-radius:12px;padding:8px;background:#FFF;transition:.15s;text-align:left;overflow:hidden;cursor:pointer;font-family:inherit}
-.shv2-drawer.newapt .svc-card::before{content:"";position:absolute;left:0;top:0;bottom:0;width:4px;background:var(--cc,var(--primary))}
-.shv2-drawer.newapt .svc-card:hover{border-color:var(--cc,var(--primary-100));transform:translateY(-1px)}
-.shv2-drawer.newapt .svc-card.on{border-color:var(--cc,var(--primary));background:var(--ccbg,var(--primary-050))}
+.shv2-drawer.newapt .svc-card{position:relative;display:flex;flex-direction:column;align-items:stretch;gap:7px;border:1.5px solid var(--line);border-radius:14px;padding:11px 11px 10px;background:#FFF;transition:border-color .15s,box-shadow .15s,transform .15s;text-align:left;cursor:pointer;font-family:inherit;min-height:112px}
+.shv2-drawer.newapt .svc-card:hover{border-color:var(--cc,var(--primary-100));transform:translateY(-1px);box-shadow:0 4px 12px rgba(30,20,80,.06)}
+.shv2-drawer.newapt .svc-card.on{border-color:var(--cc,var(--primary));border-width:2px;padding:10px 10px 9px;box-shadow:0 6px 16px rgba(30,20,80,.10)}
 .shv2-drawer.newapt .svc-card.na{--cc:#B8BCC8;--ccbg:#F3F3F8;background:#F6F6F9;opacity:.62;filter:grayscale(1)}
 .shv2-drawer.newapt .svc-card.na:not(.on){cursor:not-allowed}
-.shv2-drawer.newapt .svc-card.na:not(.on):hover{transform:none;border-color:var(--line)}
-.shv2-drawer.newapt .svc-thumb{width:46px;height:46px;border-radius:10px;flex:none;background-size:cover;background-position:center;background-color:var(--ccbg,var(--primary-050));display:grid;place-items:center;color:var(--cc,var(--primary))}
-.shv2-drawer.newapt .svc-thumb svg{width:20px;height:20px;fill:none;stroke:currentColor;stroke-width:1.8}
-.shv2-drawer.newapt .svc-meta{flex:1;min-width:0;display:flex;flex-direction:column}
-.shv2-drawer.newapt .svc-meta .nm{font-size:12.5px;font-weight:700;color:var(--ink);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-.shv2-drawer.newapt .svc-meta .pr{font-family:'Plus Jakarta Sans','Inter',sans-serif;font-size:12.5px;font-weight:800;margin-top:1px}
-.shv2-drawer.newapt .svc-meta .dur{font-size:10.5px;color:var(--muted-2);font-weight:600}
-.shv2-drawer.newapt .svc-tag{display:inline-block;align-self:flex-start;font-size:9px;font-weight:800;letter-spacing:.3px;text-transform:uppercase;color:var(--cc,var(--primary));background:var(--ccbg,var(--primary-050));padding:1px 6px;border-radius:20px;margin-top:3px}
-.shv2-drawer.newapt .svc-check{position:absolute;top:7px;right:7px;width:18px;height:18px;border-radius:50%;background:var(--cc,var(--primary));color:#fff;display:none;place-items:center}
-.shv2-drawer.newapt .svc-check svg{width:11px;height:11px;fill:none;stroke:currentColor;stroke-width:3}
-.shv2-drawer.newapt .svc-card.on .svc-check{display:grid}
+.shv2-drawer.newapt .svc-card.na:not(.on):hover{transform:none;border-color:var(--line);box-shadow:none}
+.shv2-drawer.newapt .svc-hd{display:flex;align-items:center;gap:7px;min-width:0;padding-right:26px}
+.shv2-drawer.newapt .svc-ic{width:30px;height:30px;border-radius:9px;flex:none;display:grid;place-items:center;background:var(--ccbg,var(--primary-050));color:var(--cc,var(--primary));background-size:cover;background-position:center}
+.shv2-drawer.newapt .svc-ic svg{width:16px;height:16px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+.shv2-drawer.newapt .svc-ct{font-size:9.5px;font-weight:800;letter-spacing:.5px;text-transform:uppercase;color:var(--cc,var(--primary));white-space:nowrap;overflow:hidden;text-overflow:ellipsis;min-width:0}
+.shv2-drawer.newapt .svc-card .nm{font-size:13px;font-weight:700;color:var(--ink);line-height:1.25;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;word-break:break-word;min-height:32px}
+.shv2-drawer.newapt .svc-ft{display:flex;align-items:center;justify-content:space-between;gap:6px;margin-top:auto}
+.shv2-drawer.newapt .svc-ft .pr{font-family:'Plus Jakarta Sans','Inter',sans-serif;font-size:15px;font-weight:800;color:var(--ink);white-space:nowrap}
+.shv2-drawer.newapt .svc-card.on .svc-ft .pr{color:var(--cc,var(--primary))}
+.shv2-drawer.newapt .svc-ft .dur{font-size:10.5px;font-weight:700;color:var(--muted);background:#F4F3F8;border-radius:6px;padding:2px 6px;white-space:nowrap}
+.shv2-drawer.newapt .svc-tag{display:inline-block;align-self:flex-start;font-size:9px;font-weight:800;letter-spacing:.3px;text-transform:uppercase;color:var(--cc,var(--primary));background:var(--ccbg,var(--primary-050));padding:2px 7px;border-radius:20px;margin-top:-2px}
+.shv2-drawer.newapt .svc-add{position:absolute;top:9px;right:9px;width:24px;height:24px;border-radius:50%;border:1.5px solid var(--line);color:var(--muted-2);display:grid;place-items:center;background:#FFF;transition:.15s}
+.shv2-drawer.newapt .svc-add svg{width:13px;height:13px;fill:none;stroke:currentColor;stroke-width:2.6;stroke-linecap:round}
+.shv2-drawer.newapt .svc-card:hover .svc-add{border-color:var(--cc,var(--primary));color:var(--cc,var(--primary))}
+.shv2-drawer.newapt .svc-card.on .svc-add{background:var(--cc,var(--primary));border-color:var(--cc,var(--primary));color:#FFF}
 .shv2-drawer.newapt .mem-card{position:relative;display:flex;align-items:center;gap:10px;border:1.5px solid var(--line);border-radius:12px;padding:10px 11px;background:#FFF;transition:.15s;text-align:left;cursor:pointer;font-family:inherit}
 .shv2-drawer.newapt .mem-card:hover{border-color:var(--tc,var(--primary-100))}
 .shv2-drawer.newapt .mem-card.on{border-color:var(--tc,var(--primary));background:var(--tcbg,var(--primary-050))}

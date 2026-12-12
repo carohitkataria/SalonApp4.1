@@ -71,7 +71,47 @@ const CAT_COLORS = {
   'Skin': { cc: '#2FA96A', bg: '#E7F6ED' },
   'General': { cc: '#5D6475', bg: '#EEF0F4' },
 };
-const catOf = (name) => CAT_COLORS[name] || { cc: '#5D6475', bg: '#EEF0F4' };
+/* Colour + icon per category. Exact names above win; otherwise the category is
+   matched by keyword (salons name categories freely: "Cuts & Shaves",
+   "De-Tan/Bleach"…), and anything unknown still gets its own stable colour. */
+const CAT_RULES = [
+  [/bridal|make ?-?up|saree|mehendi|mehndi/, { cc: '#C2417A', bg: '#FBE9F1', ic: 'crown' }],
+  [/package|combo|family|offer/, { cc: '#B7791F', bg: '#FBF1DD', ic: 'gift' }],
+  [/thread/, { cc: '#D9488B', bg: '#FCE8F2', ic: 'thread' }],
+  [/wax/, { cc: '#E26D3D', bg: '#FDEDE5', ic: 'feather' }],
+  [/de-?\s?tan|bleach/, { cc: '#E8952B', bg: '#FDF3E4', ic: 'sun' }],
+  [/clean-?\s?up/, { cc: '#14A38B', bg: '#E2F6F2', ic: 'spark' }],
+  [/facial/, { cc: '#2FA96A', bg: '#E7F6ED', ic: 'spark' }],
+  [/skin|body|polish/, { cc: '#22A06B', bg: '#E5F5EC', ic: 'leaf' }],
+  [/massage|spa\b|relax/, { cc: '#0F9AA8', bg: '#E1F4F6', ic: 'hand' }],
+  [/mani|pedi|nail/, { cc: '#E45C86', bg: '#FCEAF1', ic: 'hand' }],
+  [/treat|rebond|smooth|keratin|botox|bond|colou?r|root|highlight|global|perm/, { cc: '#6C4FE0', bg: '#EFEBFE', ic: 'drop' }],
+  [/hair care|hair spa|scalp|care/, { cc: '#8B5CF6', bg: '#F2ECFE', ic: 'drop' }],
+  [/cut|shave|beard|styl|blow|trim|groom|hair/, { cc: '#3E93E8', bg: '#E9F2FD', ic: 'scissors' }],
+];
+const CAT_FALLBACK = ['#5B6CE0', '#D0566C', '#2E9C8F', '#B76E1F', '#7A58C8', '#3C8DBC'];
+const catOf = (name) => {
+  const n = String(name || '').toLowerCase();
+  for (const [re, v] of CAT_RULES) if (re.test(n)) return v;
+  if (CAT_COLORS[name]) return { ...CAT_COLORS[name], ic: 'spark' };
+  if (!n || n === 'general') return { cc: '#5D6475', bg: '#EEF0F4', ic: 'spark' };
+  let h = 0; for (const ch of n) h = (h * 31 + ch.charCodeAt(0)) >>> 0;
+  const cc = CAT_FALLBACK[h % CAT_FALLBACK.length];
+  return { cc, bg: `${cc}17`, ic: 'spark' };
+};
+const CAT_ICONS = {
+  scissors: <><circle cx="6" cy="6" r="3"/><circle cx="6" cy="18" r="3"/><line x1="20" y1="4" x2="8.12" y2="15.88"/><line x1="14.47" y1="14.48" x2="20" y2="20"/><line x1="8.12" y1="8.12" x2="12" y2="12"/></>,
+  drop: <path d="M12 2.7 6.3 8.4a8 8 0 1 0 11.4 0z"/>,
+  spark: <><path d="M12 3l1.9 5.1L19 10l-5.1 1.9L12 17l-1.9-5.1L5 10l5.1-1.9z"/><path d="M19 15l.8 2.2L22 18l-2.2.8L19 21l-.8-2.2L16 18l2.2-.8z"/></>,
+  leaf: <><path d="M11 20A7 7 0 0 1 9.8 6.1C15.5 5 17 4.48 19 2c1 2 2 4.18 2 8 0 5.5-4.78 10-10 10Z"/><path d="M2 21c0-3 1.85-5.36 5.08-6C9.5 14.52 12 13 13 12"/></>,
+  sun: <><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/></>,
+  feather: <><path d="M20.24 12.24a6 6 0 0 0-8.49-8.49L5 10.5V19h8.5z"/><line x1="16" y1="8" x2="2" y2="22"/></>,
+  thread: <path d="M3 12c3-6 6 6 9 0s6 6 9 0"/>,
+  crown: <path d="M2 18h20M3 8l4 4 5-7 5 7 4-4-2 10H5z"/>,
+  gift: <><rect x="3" y="8" width="18" height="4" rx="1"/><path d="M12 8v13M19 12v7a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2v-7"/><path d="M7.5 8a2.5 2.5 0 0 1 0-5C11 3 12 8 12 8s1-5 4.5-5a2.5 2.5 0 0 1 0 5"/></>,
+  hand: <><path d="M18 11V6a2 2 0 0 0-4 0v5M14 10V4a2 2 0 0 0-4 0v6M10 10.5V6a2 2 0 0 0-4 0v8"/><path d="M18 8a2 2 0 1 1 4 0v6a8 8 0 0 1-8 8h-2c-2.8 0-4.5-.86-5.99-2.34l-3.6-3.6a2 2 0 0 1 2.83-2.82L7 15"/></>,
+};
+const fmtDur = (m) => { const n = Number(m) || 30; return n >= 60 ? `${Math.floor(n / 60)}h${n % 60 ? ` ${n % 60}m` : ''}` : `${n}m`; };
 const TIER_COLORS = {
   Diamond: { tc: '#1FA5C0', bg: '#E4F6FA' },
   Gold: { tc: '#C9992B', bg: '#FBF3DF' },
@@ -1570,32 +1610,38 @@ export default function AppointmentDrawer({
 
 /* --------- small presentational components --------- */
 function ServiceCard({ s, on, onClick, price, variant, unavailable }) {
-  const col = catOf(serviceCategoryOf(s));
+  const cat = serviceCategoryOf(s);
+  const col = catOf(cat);
   const thumb = s.thumbnail_url || s.image_url;
   const shown = price != null ? price : (s.base_price || s.price);
   const onwards = s.price_type === 'onwards';
+  const name = s.service_name || s.name;
   // Not offered in the chosen tier / length: greyed out at ₹0 and not pickable.
   // An already-picked card stays clickable so it can still be removed.
   const blocked = unavailable && !on;
   return (
     <button className={`svc-card ${on ? 'on' : ''} ${unavailable ? 'na' : ''}`} onClick={onClick}
-            disabled={blocked} aria-disabled={blocked}
-            title={unavailable ? `Not offered${variant ? ` for ${variant}` : ''} — no price set` : undefined}
+            disabled={blocked} aria-disabled={blocked} aria-pressed={on} title={name}
+            data-testid="svc-tile"
             style={{ ['--cc']: col.cc, ['--ccbg']: col.bg }}>
-      <span className="svc-check">
-        <svg viewBox="0 0 24 24"><polyline points="20 6 9 17 4 12"/></svg>
+      <span className="svc-add" aria-hidden="true">
+        {on
+          ? <svg viewBox="0 0 24 24"><polyline points="20 6 9 17 4 12"/></svg>
+          : <svg viewBox="0 0 24 24"><line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/></svg>}
       </span>
-      {thumb
-        ? <div className="svc-thumb" style={{ backgroundImage: `url(${thumb})` }} />
-        : <div className="svc-thumb"><svg viewBox="0 0 24 24"><path d="M6 3v18M6 8h9a3 3 0 0 1 0 6H6"/></svg></div>}
-      <span className="svc-meta">
-        <span className="nm">{s.service_name || s.name}</span>
-        <span className="pr" style={{ color: col.cc }}>
-          {money(shown)}{onwards ? '+' : ''} <span className="dur">· {s.default_duration || 30}m</span>
-        </span>
-        {unavailable
-          ? <span className="svc-tag">Not offered{variant ? ` · ${variant}` : ''}</span>
-          : variant ? <span className="svc-tag">{variant}</span> : <span className="svc-tag">{serviceCategoryOf(s)}</span>}
+      <span className="svc-hd">
+        {thumb
+          ? <span className="svc-ic photo" style={{ backgroundImage: `url(${thumb})` }} />
+          : <span className="svc-ic"><svg viewBox="0 0 24 24">{CAT_ICONS[col.ic] || CAT_ICONS.spark}</svg></span>}
+        <span className="svc-ct">{cat}</span>
+      </span>
+      <span className="nm">{name}</span>
+      {(unavailable || variant) && (
+        <span className="svc-tag">{unavailable ? `Not offered${variant ? ` · ${variant}` : ''}` : variant}</span>
+      )}
+      <span className="svc-ft">
+        <span className="pr">{money(shown)}{onwards ? '+' : ''}</span>
+        <span className="dur">{fmtDur(s.default_duration)}</span>
       </span>
     </button>
   );
