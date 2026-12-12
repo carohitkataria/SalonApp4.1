@@ -2902,13 +2902,19 @@ async def meta_whatsapp_webhook(request: Request):
             value = change.get("value") or {}
             meta_md = value.get("metadata") or {}
             phone_number_id = meta_md.get("phone_number_id")
-            salon_id = await _route_inbound_to_salon_by_phone_id(phone_number_id)
-            # Guardrail — drop events whose receiving number maps to NO salon,
-            # so a stray/unknown phone_number_id never creates an ownerless
-            # (salon_id=None) message row.
+            platform_pnid = os.environ.get("META_WA_PHONE_NUMBER_ID")
+            salon_id = None if (platform_pnid and phone_number_id == platform_pnid) \
+                else await _route_inbound_to_salon_by_phone_id(phone_number_id)
+            # SalonHub's default (platform) number — or a number no salon owns —
+            # goes to the platform WhatsApp inbox instead of being dropped.
             if not salon_id:
-                if value.get("messages"):
-                    logger.info(f"[meta-wa] dropped inbound: phone_number_id={phone_number_id} maps to no salon")
+                try:
+                    from platform_whatsapp_inbox import record_webhook_value
+                    n_in = await record_webhook_value(value)
+                    if n_in:
+                        logger.info(f"[meta-wa] platform inbox: stored {n_in} inbound (phone_number_id={phone_number_id})")
+                except Exception as _pe:
+                    logger.warning(f"[meta-wa] platform inbox store failed: {_pe}")
                 continue
             contacts = value.get("contacts") or []
             profile_name = ""
@@ -22224,6 +22230,10 @@ fastapi_app.include_router(marketing_mod.marketing_router)
 import marketing_studio as marketing_studio_mod  # noqa: E402
 fastapi_app.include_router(marketing_studio_mod.init_marketing_studio(db=db))
 
+# Platform WhatsApp inbox (all messages on SalonHub's default number)
+import platform_whatsapp_inbox as platform_wa_inbox_mod  # noqa: E402
+fastapi_app.include_router(platform_wa_inbox_mod.init_platform_wa_inbox(db=db))
+
 # Marketing Settings Module (Twilio sub-account, Cashfree wallet, DLT, email, sending windows)
 import salon_marketing_settings as mkt_settings_mod  # noqa: E402
 mkt_settings_mod.init_marketing_settings_router(
@@ -22389,6 +22399,7 @@ async def startup_event():
     await initialize_data()
     await migrate_branches()
     await migrate_attendance_store()
+    await platform_wa_inbox_mod.ensure_indexes()
     # Jul 2026 — ensure minimum viable indexes for the hot query paths.
     # All non-unique + background so a slow build never blocks startup.
     try:
