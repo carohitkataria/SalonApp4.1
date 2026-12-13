@@ -9,7 +9,7 @@ import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import axios from 'axios';
 import {
   Loader2, Search, Send, Plus, ArrowLeft, Check, CheckCheck, AlertCircle, Clock,
-  Building2, Shield, Bot, FileText, Inbox, RefreshCw, MessageSquare, X, Activity, CheckCircle2, XCircle,
+  Building2, Shield, Bot, FileText, RefreshCw, MessageSquare, X, Activity, CheckCircle2, XCircle,
 } from 'lucide-react';
 import { toast } from 'sonner';
 
@@ -278,23 +278,8 @@ export default function WhatsAppInboxTab({ headers, onUnread }) {
 
   return (
     <div className="space-y-3" data-testid="wa-inbox-tab">
-      <div className="flex items-center justify-between flex-wrap gap-2">
-        <div>
-          <h2 className="text-lg font-bold text-foreground flex items-center gap-2"><Inbox className="w-5 h-5 text-primary" /> WhatsApp inbox</h2>
-          <p className="text-xs text-muted-foreground/80">Every message on SalonHub&apos;s default WhatsApp number. Outgoing messages show the salon that sent them.</p>
-        </div>
-        <div className="flex items-center gap-2 text-xs">
-          {diag && (
-            <button type="button" onClick={() => { loadDiag(); setDiagOpen(true); }} data-testid="wa-diag-open"
-              className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full font-bold ${diag.last_webhook_at ? 'bg-emerald-500/15 text-emerald-700 dark:text-emerald-300' : 'bg-rose-500/15 text-rose-700 dark:text-rose-300'}`}
-              title="WhatsApp connection check">
-              <Activity className="w-3.5 h-3.5" />{diag.last_webhook_at ? `Meta webhook: ${ago(diag.last_webhook_at)}` : 'No messages from Meta yet: check connection'}
-            </button>
-          )}
-          {summary && <span className="px-2.5 py-1 rounded-full bg-emerald-500/15 text-emerald-700 dark:text-emerald-300 font-bold">{summary.unread_threads} unread</span>}
-          {summary && <span className="px-2.5 py-1 rounded-full bg-amber-500/15 text-amber-700 dark:text-amber-300 font-bold">{summary.needs_reply} awaiting reply</span>}
-          <button type="button" onClick={() => setNewOpen(true)} className="inline-flex items-center gap-1.5 px-3 py-2 rounded-lg bg-primary text-primary-foreground font-bold" data-testid="wa-new-message"><Plus className="w-4 h-4" />New message</button>
-        </div>
+      <div className="flex items-center justify-end">
+        <button type="button" onClick={() => setNewOpen(true)} className="inline-flex items-center gap-1.5 px-3 py-2 rounded-lg bg-primary text-primary-foreground font-bold text-xs" data-testid="wa-new-message"><Plus className="w-4 h-4" />New message</button>
       </div>
       {summary && !summary.platform_number_configured && (
         <div className="rounded-xl border border-amber-500/30 bg-amber-500/10 px-4 py-2.5 text-xs text-amber-700 dark:text-amber-300 flex items-center gap-2">
