@@ -93,6 +93,9 @@ export const HOME_V2_CSS = `
 .shv2 .searchbox{display:flex;align-items:center;gap:9px;background:var(--surface);border:1px solid var(--line);border-radius:11px;padding:9px 14px;width:260px;color:var(--muted)}
 .shv2 .searchbox input{border:none;outline:none;background:none;font-size:13.5px;color:var(--ink);width:100%}
 .shv2 .searchbox svg{width:17px;height:17px;flex:none;fill:none;stroke:currentColor;stroke-width:2}
+.shv2 .install-app{display:flex;align-items:center;gap:7px;background:var(--primary-050,#EFEBFE);color:var(--primary,#6C4FE0);border:1px solid var(--primary-100,#DCD3FC);border-radius:11px;padding:9px 12px;font-size:13px;font-weight:700;cursor:pointer;font-family:inherit;white-space:nowrap}
+.shv2 .install-app:hover{background:var(--primary,#6C4FE0);color:#fff}
+@media (max-width:760px){.shv2 .install-app span{display:none}.shv2 .install-app{padding:9px}}
 .shv2 .branch{display:flex;align-items:center;gap:9px;background:var(--surface);border:1px solid var(--line);border-radius:11px;padding:9px 12px;font-size:13px;font-weight:600}
 .shv2 .branch svg{width:16px;height:16px;color:var(--muted);fill:none;stroke:currentColor;stroke-width:2}
 .shv2 .content{padding:24px 30px 60px;max-width:1360px}

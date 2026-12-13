@@ -9,7 +9,7 @@ import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import axios from 'axios';
 import {
   Loader2, Search, Send, Plus, ArrowLeft, Check, CheckCheck, AlertCircle, Clock,
-  Building2, Shield, Bot, FileText, Inbox, RefreshCw, MessageSquare, X,
+  Building2, Shield, Bot, FileText, Inbox, RefreshCw, MessageSquare, X, Activity, CheckCircle2, XCircle,
 } from 'lucide-react';
 import { toast } from 'sonner';
 
@@ -39,6 +39,113 @@ const hoursLeft = (iso) => {
   if (!iso) return 0;
   return Math.max(0, 24 - (Date.now() - new Date(iso).getTime()) / 3600000);
 };
+
+const ago = (iso) => {
+  if (!iso) return 'never';
+  const m = Math.round((Date.now() - new Date(iso).getTime()) / 60000);
+  if (m < 1) return 'just now';
+  if (m < 60) return `${m} min ago`;
+  const h = Math.round(m / 60);
+  return h < 48 ? `${h} h ago` : `${Math.round(h / 24)} days ago`;
+};
+
+function CheckRow({ ok, warn, children }) {
+  const Icon = ok ? CheckCircle2 : (warn ? AlertCircle : XCircle);
+  const col = ok ? 'text-emerald-600' : (warn ? 'text-amber-600' : 'text-rose-600');
+  return <div className="flex items-start gap-2 text-sm"><Icon className={`w-4 h-4 mt-0.5 flex-none ${col}`} /><div className="text-foreground/90">{children}</div></div>;
+}
+
+/* Connection check: is Meta calling our webhook, and where did messages go? */
+function ConnectionCheck({ diag, onClose, onRefresh }) {
+  if (!diag) return null;
+  const never = !diag.last_webhook_at;
+  const toSalon = (diag.recent || []).flatMap((h) => h.changes || []).filter((c) => c.messages > 0 && c.routed_to !== 'platform');
+  const platformConn = (diag.salon_numbers || []).find((c) => c.is_platform_number);
+  return (
+    <div className="fixed inset-0 z-50 bg-black/50 flex items-start justify-center p-4 overflow-y-auto" onClick={onClose}>
+      <div className="w-full max-w-3xl bg-card border border-border rounded-2xl p-5 space-y-4 my-8" onClick={(e) => e.stopPropagation()} data-testid="wa-diag">
+        <div className="flex items-center justify-between">
+          <h3 className="font-bold text-foreground flex items-center gap-2"><Activity className="w-5 h-5 text-primary" />WhatsApp connection check</h3>
+          <div className="flex items-center gap-2">
+            <button type="button" onClick={onRefresh} className="p-1.5 rounded-md text-muted-foreground hover:text-foreground" title="Check again"><RefreshCw className="w-4 h-4" /></button>
+            <button type="button" onClick={onClose} className="text-muted-foreground"><X className="w-4 h-4" /></button>
+          </div>
+        </div>
+        <div className="space-y-2">
+          <CheckRow ok={!never}>
+            {never
+              ? <><b>Meta has never called SalonHub&apos;s webhook.</b> Messages sent to your number don&apos;t reach this server yet (fix below).</>
+              : <>Meta last called the webhook <b>{ago(diag.last_webhook_at)}</b> · {diag.webhooks_24h} calls in 24 h, {diag.messages_24h} with customer messages.</>}
+          </CheckRow>
+          <CheckRow ok={diag.verify_token_set}>Webhook verify token {diag.verify_token_set ? 'is set on the server' : <b>is not set on the server (META_WA_WEBHOOK_VERIFY_TOKEN)</b>}.</CheckRow>
+          <CheckRow ok={diag.platform_number_set && diag.access_token_set} warn>
+            Default number {diag.platform_number_set ? <>is set (ID {diag.platform_number_id})</> : <b>is not set (META_WA_PHONE_NUMBER_ID)</b>}
+            {diag.access_token_set ? '' : <> · <b>access token missing (META_WA_ACCESS_TOKEN)</b></>}.
+          </CheckRow>
+          {platformConn && (
+            <CheckRow warn>The default number is also connected to <b>{platformConn.salon_name}</b>. Its messages still come to this inbox.</CheckRow>
+          )}
+          {toSalon.length > 0 && (
+            <CheckRow warn><b>Recent customer messages went to a salon&apos;s own number</b> ({[...new Set(toSalon.map((c) => c.routed_label))].join(', ')}). Those show in that salon&apos;s Messages screen, not here. If that number should be SalonHub&apos;s default number, set META_WA_PHONE_NUMBER_ID to it on the server.</CheckRow>
+          )}
+        </div>
+
+        {never && (
+          <div className="rounded-xl border border-amber-500/40 bg-amber-500/10 p-4 text-sm text-foreground space-y-2">
+            <div className="font-bold">Fix: point Meta at SalonHub</div>
+            <ol className="list-decimal pl-5 space-y-1">
+              <li>Open <b>developers.facebook.com → My Apps → your app → WhatsApp → Configuration</b>.</li>
+              <li>Under <b>Webhook</b>, click <b>Edit</b>. Callback URL: <code className="px-1 rounded bg-muted">{diag.callback_url}</code>. Verify token: the value of <code className="px-1 rounded bg-muted">META_WA_WEBHOOK_VERIFY_TOKEN</code> in SalonHub&apos;s server settings. Click <b>Verify and save</b>. (If it still shows an old Emergent address, that is why messages are missing.)</li>
+              <li>Under <b>Webhook fields</b>, click <b>Manage</b> and <b>Subscribe</b> to <b>messages</b>.</li>
+              <li>Send &ldquo;hi&rdquo; to the number again and click <RefreshCw className="w-3.5 h-3.5 inline" /> above. The call appears in the list below within seconds.</li>
+            </ol>
+          </div>
+        )}
+
+        <div>
+          <div className="text-xs uppercase tracking-wider font-bold text-muted-foreground mb-2">Latest webhook calls</div>
+          {(diag.recent || []).length === 0 ? <div className="text-sm text-muted-foreground">None yet.</div> : (
+            <div className="border border-border rounded-xl overflow-hidden text-xs">
+              <div className="grid grid-cols-[110px_1fr_90px_1.3fr] gap-2 px-3 py-2 bg-muted/50 font-bold text-muted-foreground"><span>When</span><span>Number</span><span>Content</span><span>Went to</span></div>
+              {(diag.recent || []).slice(0, 12).flatMap((h, i) => (h.changes?.length ? h.changes : [{}]).map((c, j) => (
+                <div key={`${i}-${j}`} className="grid grid-cols-[110px_1fr_90px_1.3fr] gap-2 px-3 py-2 border-t border-border/60">
+                  <span className="text-muted-foreground">{ago(h.received_at)}</span>
+                  <span>{c.display_phone_number || c.phone_number_id || '–'}</span>
+                  <span>{c.messages ? `${c.messages} msg` : ''}{c.messages && c.statuses ? ' · ' : ''}{c.statuses ? `${c.statuses} status` : ''}{!c.messages && !c.statuses ? (c.field || 'other') : ''}</span>
+                  <span className={c.routed_to === 'platform' ? 'text-emerald-600 font-semibold' : 'text-amber-600 font-semibold'}>{c.routed_label || '–'}</span>
+                </div>
+              )))}
+            </div>
+          )}
+        </div>
+
+        {(diag.salon_numbers || []).length > 0 && (
+          <div>
+            <div className="text-xs uppercase tracking-wider font-bold text-muted-foreground mb-2">Numbers connected to salons</div>
+            <div className="flex flex-wrap gap-2">
+              {diag.salon_numbers.map((c) => (
+                <span key={c.salon_id} className="text-xs px-2.5 py-1 rounded-full border border-border bg-background">
+                  <b>{c.salon_name}</b> · ID {c.phone_number_id}{c.display_name ? ` · ${c.display_name}` : ''}{c.is_platform_number ? ' · default number' : ''}
+                </span>
+              ))}
+            </div>
+          </div>
+        )}
+
+        {(diag.salon_inbound || []).length > 0 && (
+          <div>
+            <div className="text-xs uppercase tracking-wider font-bold text-muted-foreground mb-2">Latest messages to salons&apos; own numbers</div>
+            <div className="space-y-1 text-xs">
+              {diag.salon_inbound.map((m, i) => (
+                <div key={i} className="flex gap-2"><span className="text-muted-foreground w-24 flex-none">{ago(m.created_at)}</span><span className="font-semibold">{m.salon_name}</span><span className="text-muted-foreground truncate">{m.customer_name || m.customer_phone}: {m.text}</span></div>
+              ))}
+            </div>
+          </div>
+        )}
+      </div>
+    </div>
+  );
+}
 
 function Ticks({ status }) {
   if (status === 'read') return <CheckCheck className="w-3.5 h-3.5 text-sky-400" />;
@@ -77,6 +184,12 @@ export default function WhatsAppInboxTab({ headers, onUnread }) {
   const [newOpen, setNewOpen] = useState(false);
   const [newPhone, setNewPhone] = useState('');
   const endRef = useRef(null);
+  const [diag, setDiag] = useState(null);
+  const [diagOpen, setDiagOpen] = useState(false);
+  const loadDiag = useCallback(async () => {
+    try { const r = await axios.get(`${API}/diagnostics`, { headers }); setDiag(r.data); } catch { /* keep last */ }
+  }, [headers]);
+  useEffect(() => { loadDiag(); }, [loadDiag]);
 
   const loadSummary = useCallback(async () => {
     try { const r = await axios.get(`${API}/summary`, { headers }); setSummary(r.data); onUnread?.(r.data.unread_threads || 0); }
@@ -171,6 +284,13 @@ export default function WhatsAppInboxTab({ headers, onUnread }) {
           <p className="text-xs text-muted-foreground/80">Every message on SalonHub&apos;s default WhatsApp number. Outgoing messages show the salon that sent them.</p>
         </div>
         <div className="flex items-center gap-2 text-xs">
+          {diag && (
+            <button type="button" onClick={() => { loadDiag(); setDiagOpen(true); }} data-testid="wa-diag-open"
+              className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full font-bold ${diag.last_webhook_at ? 'bg-emerald-500/15 text-emerald-700 dark:text-emerald-300' : 'bg-rose-500/15 text-rose-700 dark:text-rose-300'}`}
+              title="WhatsApp connection check">
+              <Activity className="w-3.5 h-3.5" />{diag.last_webhook_at ? `Meta webhook: ${ago(diag.last_webhook_at)}` : 'No messages from Meta yet: check connection'}
+            </button>
+          )}
           {summary && <span className="px-2.5 py-1 rounded-full bg-emerald-500/15 text-emerald-700 dark:text-emerald-300 font-bold">{summary.unread_threads} unread</span>}
           {summary && <span className="px-2.5 py-1 rounded-full bg-amber-500/15 text-amber-700 dark:text-amber-300 font-bold">{summary.needs_reply} awaiting reply</span>}
           <button type="button" onClick={() => setNewOpen(true)} className="inline-flex items-center gap-1.5 px-3 py-2 rounded-lg bg-primary text-primary-foreground font-bold" data-testid="wa-new-message"><Plus className="w-4 h-4" />New message</button>
@@ -303,6 +423,8 @@ export default function WhatsAppInboxTab({ headers, onUnread }) {
           )}
         </div>
       </div>
+
+      {diagOpen && <ConnectionCheck diag={diag} onClose={() => setDiagOpen(false)} onRefresh={loadDiag} />}
 
       {newOpen && (
         <div className="fixed inset-0 z-50 bg-black/50 flex items-center justify-center p-4" onClick={() => setNewOpen(false)}>

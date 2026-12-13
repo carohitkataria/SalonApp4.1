@@ -1,27 +1,24 @@
 {
-  "short_name": "The Looks",
-  "name": "The Looks Unisex Salon - Token Booking",
-  "description": "Smart token booking system for The Looks Unisex Salon",
-  "icons": [
-    {
-      "src": "favicon.ico",
-      "sizes": "64x64 32x32 24x24 16x16",
-      "type": "image/x-icon"
-    },
-    {
-      "src": "logo192.png",
-      "type": "image/png",
-      "sizes": "192x192"
-    },
-    {
-      "src": "logo512.png",
-      "type": "image/png",
-      "sizes": "512x512"
-    }
-  ],
-  "start_url": ".",
+  "id": "/salon/dashboard",
+  "name": "SalonHub",
+  "short_name": "SalonHub",
+  "description": "Bookings, billing, staff and WhatsApp marketing for your salon.",
+  "start_url": "/salon/dashboard?source=app",
+  "scope": "/",
   "display": "standalone",
-  "theme_color": "#09090b",
-  "background_color": "#09090b",
-  "orientation": "portrait"
+  "display_override": ["window-controls-overlay", "standalone"],
+  "orientation": "any",
+  "theme_color": "#6C4FE0",
+  "background_color": "#FFFFFF",
+  "categories": ["business", "productivity"],
+  "icons": [
+    { "src": "/icons/icon-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any" },
+    { "src": "/icons/icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any" },
+    { "src": "/icons/maskable-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" }
+  ],
+  "shortcuts": [
+    { "name": "Dashboard", "url": "/salon/dashboard?source=app", "icons": [{ "src": "/icons/icon-192.png", "sizes": "192x192" }] },
+    { "name": "Bookings", "url": "/salon/dashboard?tab=bookings&source=app", "icons": [{ "src": "/icons/icon-192.png", "sizes": "192x192" }] },
+    { "name": "Platform console", "url": "/platform", "icons": [{ "src": "/icons/icon-192.png", "sizes": "192x192" }] }
+  ]
 }

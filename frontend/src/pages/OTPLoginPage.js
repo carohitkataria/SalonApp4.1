@@ -10,6 +10,7 @@ import { Scissors, Lock, Smartphone, Eye, EyeOff } from 'lucide-react';
 import { motion } from 'framer-motion';
 import { saveSession, getSession, isSessionValid, clearSession } from '@/utils/sessionManager';
 import GoogleLoginButton from '@/components/GoogleLoginButton';
+import InstallAppButton from '@/components/InstallAppButton';
 
 const BACKEND_URL = process.env.REACT_APP_BACKEND_URL;
 const API = `${BACKEND_URL}/api`;
@@ -522,6 +523,13 @@ export default function OTPLoginPage() {
           >
             Login as Customer
           </button>
+        </div>
+
+        <div className="flex justify-center mt-5">
+          <InstallAppButton
+            label="Install SalonHub on this device"
+            className="inline-flex items-center gap-2 text-sm font-semibold text-gold border border-gold/40 rounded-full px-4 py-2 hover:bg-gold/10 transition-colors"
+          />
         </div>
       </motion.div>
     </div>
