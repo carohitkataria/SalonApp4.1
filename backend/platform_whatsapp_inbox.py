@@ -357,6 +357,58 @@ async def send(body: SendIn, admin=Depends(require_platform_admin)):
     return {"status": res.get("status"), "message": last}
 
 
+def _mask(v: Optional[str]) -> Optional[str]:
+    v = str(v or "")
+    return ("…" + v[-4:]) if len(v) > 4 else (v or None)
+
+
+@router.get("/diagnostics")
+async def diagnostics(admin=Depends(require_platform_admin)):
+    """Connection check: is Meta calling our webhook, and where did messages go?"""
+    pnid = platform_phone_number_id()
+    since = (datetime.now(timezone.utc) - timedelta(hours=24)).isoformat()
+    hits = await _db.wa_webhook_log.find({}, {"_id": 0, "received_dt": 0}).sort("received_at", -1).to_list(25)
+    salon_ids = {c.get("routed_to") for h in hits for c in h.get("changes") or [] if c.get("routed_to") not in (None, "platform")}
+    conns = await _db.salon_channel_connections.find(
+        {"provider": "meta", "phone_number_id": {"$exists": True, "$ne": None}},
+        {"_id": 0, "salon_id": 1, "phone_number_id": 1, "display_name": 1, "status": 1, "connected_at": 1}).to_list(500)
+    salon_ids |= {c["salon_id"] for c in conns}
+    names = {x["id"]: x.get("salon_name") or x["id"] for x in await _db.salons.find(
+        {"id": {"$in": list(salon_ids)}}, {"_id": 0, "id": 1, "salon_name": 1}).to_list(1000)}
+    for h in hits:
+        for c in h.get("changes") or []:
+            rt = c.get("routed_to")
+            c["routed_label"] = "Platform inbox" if rt == "platform" else f"{names.get(rt, rt)} (salon's own chat)"
+            c["phone_number_id"] = _mask(c.get("phone_number_id"))
+            c["from"] = [_mask(f) for f in c.get("from") or []]
+    # Recent customer messages that went to salons' own numbers (not this inbox).
+    salon_inbound = await _db.whatsapp_messages.find(
+        {"direction": "in", "provider": "meta"},
+        {"_id": 0, "salon_id": 1, "customer_phone": 1, "customer_name": 1, "text": 1, "created_at": 1}).sort("created_at", -1).to_list(10)
+    for m in salon_inbound:
+        m["salon_name"] = names.get(m.get("salon_id")) or (await _salon_name(m.get("salon_id"))) or m.get("salon_id")
+        m["customer_phone"] = _mask(m.get("customer_phone"))
+        m["text"] = (m.get("text") or "")[:80]
+    base = (os.environ.get("BACKEND_PUBLIC_URL") or os.environ.get("APP_BASE_URL") or "").rstrip("/")
+    return {
+        "platform_number_id": _mask(pnid),
+        "platform_number_set": bool(pnid),
+        "access_token_set": bool(os.environ.get("META_WA_ACCESS_TOKEN")),
+        "verify_token_set": bool(os.environ.get("META_WA_WEBHOOK_VERIFY_TOKEN") or os.environ.get("META_WEBHOOK_VERIFY_TOKEN")),
+        "app_secret_set": bool(os.environ.get("META_APP_SECRET") or os.environ.get("META_WA_APP_SECRET")),
+        "callback_url": f"{base}/api/webhooks/whatsapp" if base else "/api/webhooks/whatsapp",
+        "last_webhook_at": hits[0]["received_at"] if hits else None,
+        "webhooks_24h": await _db.wa_webhook_log.count_documents({"received_at": {"$gte": since}}),
+        "messages_24h": await _db.wa_webhook_log.count_documents({"received_at": {"$gte": since}, "changes.messages": {"$gt": 0}}),
+        "recent": hits,
+        "salon_numbers": [{"salon_id": c["salon_id"], "salon_name": names.get(c["salon_id"], c["salon_id"]),
+                           "phone_number_id": _mask(c.get("phone_number_id")), "display_name": c.get("display_name"),
+                           "status": c.get("status"), "is_platform_number": bool(pnid) and c.get("phone_number_id") == pnid}
+                          for c in conns],
+        "salon_inbound": salon_inbound,
+    }
+
+
 def init_platform_wa_inbox(*, db) -> APIRouter:
     global _db
     _db = db
@@ -371,5 +423,7 @@ async def ensure_indexes() -> None:
         await _db.platform_wa_messages.create_index("wamid", sparse=True)
         await _db.platform_wa_threads.create_index("customer_phone", unique=True)
         await _db.platform_wa_threads.create_index([("last_at", -1)])
+        await _db.wa_webhook_log.create_index("received_dt", expireAfterSeconds=7 * 24 * 3600)
+        await _db.wa_webhook_log.create_index([("received_at", -1)])
     except Exception as e:
         logger.warning(f"[wa-inbox] index creation failed: {e}")

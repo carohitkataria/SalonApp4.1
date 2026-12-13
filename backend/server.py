@@ -2883,13 +2883,16 @@ async def meta_whatsapp_webhook(request: Request):
     raw = await request.body()
     sig = request.headers.get("X-Hub-Signature-256", "")
     app_secret = os.environ.get("META_APP_SECRET") or os.environ.get("META_WA_APP_SECRET") or ""
+    sig_state = "unchecked"
     if app_secret and sig:
         try:
             from whatsapp_service import verify_meta_signature
-            if not verify_meta_signature(app_secret, raw, sig):
+            sig_state = "valid" if verify_meta_signature(app_secret, raw, sig) else "invalid"
+            if sig_state == "invalid":
                 logger.warning("[meta-wa] signature mismatch (processing anyway)")
         except Exception:
             pass
+    webhook_log: list = []  # one row per change: which number, what came, where it went
 
     try:
         payload = json.loads(raw.decode("utf-8") or "{}")
@@ -2907,6 +2910,15 @@ async def meta_whatsapp_webhook(request: Request):
                 else await _route_inbound_to_salon_by_phone_id(phone_number_id)
             # SalonHub's default (platform) number — or a number no salon owns —
             # goes to the platform WhatsApp inbox instead of being dropped.
+            webhook_log.append({
+                "field": change.get("field"),
+                "phone_number_id": phone_number_id,
+                "display_phone_number": meta_md.get("display_phone_number"),
+                "messages": len(value.get("messages") or []),
+                "statuses": len(value.get("statuses") or []),
+                "from": [m.get("from") for m in (value.get("messages") or [])][:5],
+                "routed_to": salon_id or "platform",
+            })
             if not salon_id:
                 try:
                     from platform_whatsapp_inbox import record_webhook_value
@@ -3004,6 +3016,14 @@ async def meta_whatsapp_webhook(request: Request):
                         logger.warning(f"[meta-wa] conversation record failed: {_rc}")
                 except Exception as e:
                     logger.warning(f"[meta-wa] insert failed: {e}")
+    # Connection check (Platform → WhatsApp inbox): every webhook call, kept 7 days.
+    try:
+        await db.wa_webhook_log.insert_one({
+            "received_at": now, "received_dt": datetime.now(timezone.utc),
+            "signature": sig_state, "object": payload.get("object"), "changes": webhook_log,
+        })
+    except Exception as _le:
+        logger.warning(f"[meta-wa] webhook log failed: {_le}")
     return {"received": True}
 
 

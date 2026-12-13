@@ -3,6 +3,10 @@ import ReactDOM from "react-dom/client";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import "@/index.css";
 import App from "@/App";
+import { setupPwa } from "@/lib/pwaInstall";
+
+// Installable app (desktop shortcut / home screen) + offline page.
+setupPwa();
 
 // Perf (item 1a): global data cache. Defaults make each query download once and
 // be reused — no re-fetch on window focus / reconnect / component remount. Data

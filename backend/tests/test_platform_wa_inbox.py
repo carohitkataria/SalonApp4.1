@@ -150,3 +150,28 @@ async def _status_case():
         assert m["text"] == "Stop" and m["reply_to_wamid"] == "w2"
     finally:
         await db.client.drop_database(db.name)
+
+
+def test_connection_check_logs_every_webhook_call(salon, owner):
+    """Each webhook call is logged with where its messages went; the check shows it."""
+    from pymongo import MongoClient
+    db = MongoClient(os.environ.get("MONGO_URL", "mongodb://localhost:27017"))[os.environ.get("DB_NAME", "guidedb")]
+    own = f"own-{uuid.uuid4().hex[:8]}"
+    db.salon_channel_connections.insert_one({"salon_id": salon["id"], "provider": "meta", "phone_number_id": own, "status": "connected"})
+    try:
+        p1, p2 = _phone(), _phone()
+        requests.post(f"{API}/webhooks/whatsapp", json=_webhook(PLATFORM_PNID, "91" + p1, "hi platform"), timeout=15)
+        requests.post(f"{API}/webhooks/whatsapp", json=_webhook(own, "91" + p2, "hi salon"), timeout=15)
+        d = requests.get(f"{API}/platform/wa-inbox/diagnostics", headers=owner, timeout=15).json()
+        assert d["last_webhook_at"] and d["webhooks_24h"] >= 2 and d["messages_24h"] >= 2
+        changes = [c for h in d["recent"][:2] for c in h["changes"]]
+        routed = {c["routed_to"] for c in changes}
+        assert "platform" in routed and salon["id"] in routed
+        salon_change = next(c for c in changes if c["routed_to"] == salon["id"])
+        assert "salon's own chat" in salon_change["routed_label"] and salon_change["phone_number_id"].startswith("…")
+        assert any(n["salon_id"] == salon["id"] for n in d["salon_numbers"])
+        assert any(m["text"] == "hi salon" for m in d["salon_inbound"])
+        assert d["callback_url"].endswith("/api/webhooks/whatsapp")
+        assert requests.get(f"{API}/platform/wa-inbox/diagnostics", headers=salon["h"], timeout=15).status_code == 401
+    finally:
+        db.salon_channel_connections.delete_one({"phone_number_id": own})

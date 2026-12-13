@@ -13,9 +13,25 @@
  * On notification click, the SW focuses the existing tab (or opens one).
  */
 
+/* Installed app ("Add to desktop"): browsers only offer Install when a service
+ * worker handles page loads. Pages always come from the network (so a new
+ * deploy shows at once); only when the network is down do we show a small
+ * offline page instead of the browser's error. Nothing else is cached. */
+const OFFLINE_CACHE = 'salonhub-offline-v1';
+const OFFLINE_URL = '/offline.html';
+
 self.addEventListener('install', (event) => {
   // Activate immediately so the very first registration can post messages.
+  event.waitUntil(caches.open(OFFLINE_CACHE).then((c) => c.addAll([OFFLINE_URL, '/icons/icon-192.png'])).catch(() => {}));
   self.skipWaiting();
+});
+
+self.addEventListener('fetch', (event) => {
+  const req = event.request;
+  if (req.mode !== 'navigate') return; // API calls, scripts and images go straight to the network
+  event.respondWith(
+    fetch(req).catch(() => caches.match(OFFLINE_URL).then((r) => r || Response.error())),
+  );
 });
 
 self.addEventListener('activate', (event) => {
@@ -34,8 +50,8 @@ self.addEventListener('message', (event) => {
       self.registration.showNotification(title, {
         body,
         tag,
-        icon: '/favicon.ico',
-        badge: '/favicon.ico',
+        icon: '/icons/icon-192.png',
+        badge: '/icons/favicon-32.png',
         requireInteraction: !!data.requireInteraction,
         data: { url },
       })
