@@ -73,3 +73,31 @@ few hours.
 `BACKEND_PUBLIC_URL` must be the public HTTPS address of the backend:
 WhatsApp and Instagram download poster images from
 `{BACKEND_PUBLIC_URL}/api/public/marketing-media/...`.
+
+---
+
+## 4. Growth: SalonHub's own leads and campaigns
+
+Platform login → **Growth → Leads & campaigns** (backend: `backend/growth_crm.py`).
+
+1. **Leads → Import**: upload an `.xlsx` or `.csv` with a heading row (`Salon name`,
+   `Phone`, `City`, `Area`, `Address`, `Google Maps link`, …). Uploading a newer
+   file refreshes the details and keeps statuses, notes and corrected phone
+   numbers. **Never commit a lead file to this repository.**
+2. **Templates**: read a draft → **Approve and send to Meta** (platform owner
+   only). The status updates by itself every 10 minutes.
+3. **Campaigns**: pick an approved template and an audience. Messages go out from
+   the default number (`META_WA_PHONE_NUMBER_ID`), up to the daily limit (50 to
+   start with), within the set hours. `META_WA_BUSINESS_ACCOUNT_ID` must be set, the
+   access token needs `whatsapp_business_management`, and Meta needs a payment
+   method on the WhatsApp account for marketing messages.
+4. **Install admin app**: open `/platform` on the phone and tap the button. It
+   installs as **SalonHub Admin** with its own icon, separate from the salon app.
+
+Salons' booking messages use the same number, and Meta's policy asks for opt-in
+before marketing messages. Raise the daily limit slowly and only while the
+quality rating is green. A campaign pauses itself when Meta reports an account
+problem or many messages fail.
+
+Tests: `TEST_MONGO_URL=mongodb://localhost:27017 pytest backend/tests/test_growth_crm.py`
+(scratch database, Meta is faked).

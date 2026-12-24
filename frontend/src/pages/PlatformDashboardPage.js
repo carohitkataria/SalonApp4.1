@@ -16,7 +16,7 @@ import {
   Shield, LogOut, Loader2, Crown, Search, Building2, Users, IndianRupee,
   AlertTriangle, Check, X, Eye, Pause, Play, Settings2, ArrowLeft, History,
   Clock, BadgePercent, Megaphone, BarChart3, Package, Tag, RefreshCw,
-  MessageCircle, LifeBuoy, CalendarDays, Menu, Inbox, FileText,
+  MessageCircle, LifeBuoy, CalendarDays, Menu, Inbox, FileText, TrendingUp,
 } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
@@ -30,10 +30,12 @@ import TemplateLibraryTab from '@/components/platform/TemplateLibraryTab';
 import HelpCenterTab from '@/components/platform/HelpCenterTab';
 import FestivalCalendarTab from '@/components/platform/FestivalCalendarTab';
 import WhatsAppInboxTab from '@/components/platform/WhatsAppInboxTab';
+import GrowthTab from '@/components/platform/GrowthTab';
 
 /* Hamburger menu: sections grouped by what the owner is doing. */
 const NAV_GROUPS = [
   { label: 'Overview', items: [{ id: 'analytics', label: 'Analytics', icon: BarChart3 }] },
+  { label: 'Growth', items: [{ id: 'growth', label: 'Leads & campaigns', icon: TrendingUp }] },
   { label: 'Businesses', items: [
     { id: 'salons', label: 'Salons', icon: Building2 },
     { id: 'suppliers', label: 'Suppliers', icon: Package },
@@ -105,7 +107,8 @@ export default function PlatformDashboardPage() {
   const [me, setMe] = useState(null);
   const [loading, setLoading] = useState(true);
   const [tab, setTabState] = useState(() => {
-    const saved = lsGet('platform_tab', 'salons');
+    // The admin app and its shortcuts open a section directly: /platform?tab=growth
+    const saved = new URLSearchParams(window.location.search).get('tab') || lsGet('platform_tab', 'salons');
     return NAV_ITEMS.some((i) => i.id === saved) ? saved : 'salons';
   });
   const isDesktop = () => typeof window !== 'undefined' && window.innerWidth >= 1024;
@@ -746,6 +749,7 @@ export default function PlatformDashboardPage() {
         </aside>
         <main className="flex-1 min-w-0">
       <div className={`${tab === 'wa_inbox' ? 'max-w-none' : 'max-w-7xl'} mx-auto px-4 py-6`}>
+        {tab === 'growth' && <GrowthTab headers={headers} />}
         {tab === 'salons' && (
           <>
             {/* Search + filter */}

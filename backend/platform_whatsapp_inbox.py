@@ -202,20 +202,31 @@ async def record_webhook_value(value: Dict[str, Any]) -> int:
                 salon_id, salon_name = ref.get("salon_id"), ref.get("salon_name")
             ts = msg.get("timestamp")
             created = datetime.fromtimestamp(int(ts), timezone.utc).isoformat() if ts else _now()
+            content = _inbound_text(msg)
             await _insert({
                 "direction": "in", "customer_phone": phone,
                 "customer_name": contacts.get(msg.get("from")) or None,
                 "salon_id": salon_id, "salon_name": salon_name,
                 "wamid": wamid, "reply_to_wamid": ctx_id, "status": "received", "read": False,
-                "created_at": created, **_inbound_text(msg),
+                "created_at": created, **content,
             })
             stored += 1
+            try:  # a sales lead answering: move it along in Growth
+                import growth_crm
+                await growth_crm.on_inbound(phone, content.get("text") or "")
+            except Exception as e:
+                logger.warning(f"[wa-inbox] growth lead update failed: {e}")
         except Exception as e:
             logger.warning(f"[wa-inbox] inbound store failed: {e}")
     order = {"sent": 1, "delivered": 2, "read": 3, "failed": 4}
     for st in value.get("statuses") or []:
         try:
             new = st.get("status")
+            try:
+                import growth_crm
+                await growth_crm.on_status(st.get("id"), new, (st.get("errors") or [None])[0])
+            except Exception as e:
+                logger.warning(f"[wa-inbox] growth status update failed: {e}")
             m = await _db.platform_wa_messages.find_one({"wamid": st.get("id")}, {"_id": 0, "status": 1, "customer_phone": 1})
             if not m or order.get(new, 0) <= order.get(m.get("status"), 0):
                 continue
