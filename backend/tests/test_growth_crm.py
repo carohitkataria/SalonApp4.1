@@ -168,9 +168,10 @@ async def test_campaign_audience_sending_and_replies(env):
     def hook(frm, text):
         return {"messages": [{"id": uuid.uuid4().hex, "from": frm, "type": "text", "text": {"body": text}}]}
     await inbox.record_webhook_value({"statuses": [{"id": "w1", "status": "read"}, {"id": "w2", "status": "delivered"}]})
-    await inbox.record_webhook_value(hook("919810000001", "Yes, show me"))
+    await inbox.record_webhook_value(hook("919810000001", "Interested"))
     await inbox.record_webhook_value(hook("919810000002", "STOP"))
-    assert (await lead(env, "Alpha"))["status"] == "interested"
+    a = await lead(env, "Alpha")
+    assert a["status"] == "interested" and a["follow_up_on"]  # they were promised a call
     b = await lead(env, "Beta")
     assert b["status"] == "not_interested" and b["opted_out"]
     s = (await env.c.get(f"{G}/campaigns")).json()["campaigns"][0]
@@ -231,6 +232,12 @@ async def test_unknown_result_is_never_resent(env):
 
 @pytest.mark.parametrize("text,kind", [
     ("STOP", "stop"), ("Not interested", "stop"), ("रुचि नहीं है", "stop"), ("Yes, show me", "interested"), ("हाँ, दिखाइए", "interested"),
-    ("Yes, set it up", "interested"), ("What is the price?", "replied"), ("[image]", "replied")])
+    ("Yes, set it up", "interested"), ("Interested", "interested"), ("रुचि है", "interested"), ("Please call me", "interested"), ("What is the price?", "replied"), ("[image]", "replied")])
 async def test_reply_meaning(text, kind):
     assert g.classify(text) == kind
+
+
+@pytest.mark.parametrize("t", g.SEED, ids=lambda t: t["name"])
+async def test_ready_made_drafts(t):
+    g.check_template({**t, "footer": "Reply STOP to opt out", "url_text": "Visit SalonHub", "url": g.SITE})
+    assert [g.classify(b) for b in t["quick_replies"]] == ["interested", "stop"]

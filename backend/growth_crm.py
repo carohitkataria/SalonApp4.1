@@ -457,17 +457,22 @@ VARS = {"name": "Glow Unisex Salon", "area": "Sector 14", "city": "Gurgaon"}
 SITE = "https://salonhub.in"
 SEED = [
     {"title": "Introduction (English)", "name": "salonhub_intro_en", "lang": "en", "vars": ["name"],
-     "body": "Hi {{1}} team, this is SalonHub (salonhub.in). We help salons run bookings, billing, staff and WhatsApp reminders from one app.\n\n"
-             "You can try it free for 30 days, no card needed. Would you like a quick demo?",
-     "quick_replies": ["Yes, show me", "Not interested"]},
+     "body": "Hi {{1}} team, still managing appointments and bills in a register?\n\n"
+             "SalonHub (salonhub.in) keeps bookings, billing and staff in one app and sends your customers WhatsApp reminders. "
+             "It is free for 30 days, no card needed.\n\n"
+             "Tap Interested or reply on this number, and we will call you.",
+     "quick_replies": ["Interested", "Not interested"]},
     {"title": "Introduction (Hindi)", "name": "salonhub_intro_hi", "lang": "hi", "vars": ["name"],
-     "body": "नमस्ते {{1}} टीम, हम SalonHub (salonhub.in) से हैं। SalonHub से आप सैलून की बुकिंग, बिलिंग, स्टाफ और WhatsApp रिमाइंडर एक ही ऐप में संभाल सकते हैं।\n\n"
-             "30 दिन मुफ़्त इस्तेमाल करें, कार्ड की ज़रूरत नहीं। क्या हम आपको एक छोटा सा डेमो दिखाएँ?",
-     "quick_replies": ["हाँ, दिखाइए", "रुचि नहीं है"]},
+     "body": "नमस्ते {{1}} टीम, क्या आप अब भी अपॉइंटमेंट और बिल रजिस्टर में लिखते हैं?\n\n"
+             "SalonHub (salonhub.in) में बुकिंग, बिलिंग और स्टाफ एक ही ऐप में संभालें, और ग्राहकों को WhatsApp रिमाइंडर अपने आप जाते हैं। "
+             "30 दिन मुफ़्त, कार्ड की ज़रूरत नहीं।\n\n"
+             "नीचे 'रुचि है' दबाएँ या इसी नंबर पर जवाब दें, हम आपको कॉल करेंगे।",
+     "quick_replies": ["रुचि है", "रुचि नहीं है"]},
     {"title": "Follow-up (English)", "name": "salonhub_followup_en", "lang": "en", "vars": ["name"],
-     "body": "Hi {{1}} team, a quick follow-up from SalonHub. You can still try it free for 30 days: online bookings, billing "
-             "and staff records in one place.\n\nShall we set it up for you this week?",
-     "quick_replies": ["Yes, set it up", "Not interested"]},
+     "body": "Hi {{1}} team, a quick follow-up from SalonHub. If appointments and bills are still in a register, "
+             "we can help you move them to one app. It is free for 30 days, no card needed.\n\n"
+             "Tap Interested or reply on this number, and we will call you.",
+     "quick_replies": ["Interested", "Not interested"]},
 ]
 
 
@@ -905,7 +910,7 @@ async def _template_job() -> None:
 # ---------------------------------------------------------------- WhatsApp hooks
 
 _STOP = re.compile(r"^\W*(stop|unsubscribe|opt[ -]?out|remove me|not interested|no,? thanks|do ?n.?t (message|text)|band karo|mat bhejo|रुचि नहीं|बंद कर)", re.I)
-_YES = re.compile(r"^\W*(yes\b|interested|i.?m interested|show me|demo\b|call me|haa?n\b|हाँ|हां)", re.I)
+_YES = re.compile(r"^\W*(yes\b|interested|i.?m interested|show me|demo\b|call me|call back|please call|haa?n\b|हाँ|हां|(मुझे )?रुचि है)", re.I)
 
 
 def classify(text: str) -> str:
@@ -929,6 +934,10 @@ async def on_inbound(phone: str, text: str) -> None:
         early = d["status"] in ("new", "contacted", "replied")
         if d["status"] != "won" and d["status"] != new and (kind == "stop" or early or (kind == "interested" and d["status"] == "not_interested")):
             await _db.growth_leads.update_one({"id": d["id"]}, {"$set": {"status": new, "status_at": _now()}})
+            if new == "interested":  # the message promises a call, so put it in today's follow-ups
+                today = datetime.now(IST).date().isoformat()
+                await _db.growth_leads.update_one({"id": d["id"], "$or": [{"follow_up_on": None}, {"follow_up_on": {"$gt": today}}]},
+                                                  {"$set": {"follow_up_on": today}})
         await _log(d["id"], "reply", text or "[message]", "Salon")
 
 

@@ -105,7 +105,7 @@ export default function TemplatesPanel({ headers, isOwner, reload }) {
         <p className="text-sm text-muted-foreground max-w-xl">Read each message, then approve it. SalonHub sends it to Meta, and you can use it once Meta approves.</p>
         <div className="flex gap-2">
           <Button variant="outline" disabled={!!busy} onClick={() => act('refresh', () => axios.post(`${API}/templates/refresh`, {}, { headers }), 'Checked with Meta', 'Could not check with Meta')}><RefreshCw className={`w-4 h-4 mr-1.5 ${busy === 'refresh' ? 'animate-spin' : ''}`} />Check status</Button>
-          <Button onClick={() => setEdit({ title: '', name: '', lang: 'en', body: '', vars: [], footer: 'Reply STOP to opt out', quick_replies: ['Yes, show me', 'Not interested'], url_text: '', url: '' })}><Plus className="w-4 h-4 mr-1.5" />New</Button>
+          <Button onClick={() => setEdit({ title: '', name: '', lang: 'en', body: '', vars: [], footer: 'Reply STOP to opt out', quick_replies: ['Interested', 'Not interested'], url_text: '', url: '' })}><Plus className="w-4 h-4 mr-1.5" />New</Button>
         </div>
       </div>
       <div className="grid md:grid-cols-2 xl:grid-cols-3 gap-4 items-start">
