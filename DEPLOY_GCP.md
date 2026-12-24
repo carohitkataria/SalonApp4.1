@@ -153,6 +153,7 @@ On Render, **suspend** the Shifain service first and delete it a week later.
 | Stop / start the whole server | Cloud Shell | `gcloud compute instances stop salonhub-shifain --zone asia-south1-a` (`start` to resume; the IP stays) |
 | Restore yesterday's server (only with `SNAPSHOTS=true`) | Console | **Compute Engine → Snapshots** → pick one → **Create instance** |
 | Bigger machine | Cloud Shell | stop it, then `gcloud compute instances set-machine-type salonhub-shifain --zone asia-south1-a --machine-type e2-medium`, then start |
+| Run a Shifain database script once (e.g. a picture import) | Cloud Shell | `gcloud compute instances add-metadata salonhub-shifain --zone asia-south1-a --metadata shifain-db-job=hospital-media.mjs,shifain-db-job-id=$(date +%s),deploy-rev=$(date +%s)`; add `shifain-db-job-args=--dry-run` to try it first. The output appears in the serial console as `db-job:` lines. Only scripts in shifain's `scripts/db/` run, and each job id runs once. |
 
 ## Troubleshooting (Google Cloud specific)
 

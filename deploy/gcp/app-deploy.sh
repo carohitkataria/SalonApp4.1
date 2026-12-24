@@ -93,4 +93,41 @@ check() { # host path
 sleep 20
 [ "$SALONHUB" = yes ] && [ -n "${DOMAIN:-}" ] && check "$DOMAIN" /health
 [ -n "${SHIFAIN_DOMAIN:-}" ] && check "$SHIFAIN_DOMAIN" /api/health
+
+# Optional one-time Shifain database job, e.g. a picture import. It runs only
+# when the instance metadata asks for it, and only once per job id:
+#   shifain-db-job=hospital-media.mjs   a script in shifain's scripts/db/
+#   shifain-db-job-id=<any new word>    change it to run the job again
+#   shifain-db-job-args=--dry-run       optional; nothing else is accepted
+# The script runs inside the Shifain image (its own mongodb package and .env),
+# with the checked-out scripts/ folder mounted read-only. Its output goes to the
+# serial console as "db-job:" lines; it never sees or prints anything else.
+JOB="$(meta instance/attributes/shifain-db-job 2>/dev/null || true)"
+JOB_ID="$(meta instance/attributes/shifain-db-job-id 2>/dev/null || true)"
+JOB_ARGS="$(meta instance/attributes/shifain-db-job-args 2>/dev/null || true)"
+JOB_DONE=/var/lib/app-deploy/shifain-db-jobs
+if [ -n "$JOB" ] && [ -n "$JOB_ID" ]; then
+  mkdir -p "$(dirname "$JOB_DONE")"; touch "$JOB_DONE"
+  if grep -qxF "$JOB_ID" "$JOB_DONE"; then
+    log "db-job: $JOB ($JOB_ID) already ran; skipped"
+  elif ! [[ "$JOB" =~ ^[a-z0-9-]+\.mjs$ ]] || [ ! -f "$APPS/shifain/scripts/db/$JOB" ]; then
+    log "db-job: refused: '$JOB' is not a script in shifain/scripts/db"
+  elif [ -n "$JOB_ARGS" ] && [ "$JOB_ARGS" != "--dry-run" ]; then
+    log "db-job: refused: only --dry-run may be passed"
+  else
+    log "db-job: running $JOB $JOB_ARGS ($JOB_ID)"
+    if (cd "$APPS/salonhub" && docker compose run --rm --no-deps -T \
+          -v "$APPS/shifain/scripts:/app/scripts:ro" shifain \
+          node "scripts/db/$JOB" $JOB_ARGS) > /var/log/app-deploy-db-job.log 2>&1; then
+      result=ok
+    else
+      result=failed
+    fi
+    tail -n 60 /var/log/app-deploy-db-job.log | sed -E 's#mongodb(\+srv)?://[^ ]*#<uri>#g' \
+      | while IFS= read -r l; do log "db-job: $l"; done
+    log "db-job: $JOB $result"
+    # A dry run may be repeated with the same id; a real run is recorded.
+    [ "$result" = ok ] && [ -z "$JOB_ARGS" ] && echo "$JOB_ID" >> "$JOB_DONE"
+  fi
+fi
 log "DONE"
