@@ -16,6 +16,15 @@
     />
     <link rel="apple-touch-icon" href="%PUBLIC_URL%/icons/apple-touch-icon.png" />
     <link rel="manifest" href="%PUBLIC_URL%/manifest.json" />
+    <script>
+      /* The platform console installs as its own app (SalonHub Admin). Phones read these tags when adding to the home screen. */
+      if (/^\/platform(\/|$)/.test(location.pathname)) {
+        document.querySelector('link[rel="manifest"]').href = '/admin-manifest.json';
+        document.querySelector('link[rel="apple-touch-icon"]').href = '/icons/admin-apple-touch.png';
+        document.querySelector('meta[name="apple-mobile-web-app-title"]').content = 'SH Admin';
+        document.querySelector('meta[name="theme-color"]').content = '#15112B';
+      }
+    </script>
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
     <!-- Preload + non-blocking load of the primary type stack so text paints on-theme
