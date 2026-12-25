@@ -10,7 +10,7 @@
  * Broadcast announcements) are placeholders for Phase 6 / Part B / D.
  */
 import React, { useState, useEffect, useCallback, useMemo } from 'react';
-import { useNavigate } from 'react-router-dom';
+import { Link, useNavigate, useSearchParams } from 'react-router-dom';
 import axios from 'axios';
 import {
   Shield, LogOut, Loader2, Crown, Search, Building2, Users, IndianRupee,
@@ -106,15 +106,20 @@ export default function PlatformDashboardPage() {
 
   const [me, setMe] = useState(null);
   const [loading, setLoading] = useState(true);
-  const [tab, setTabState] = useState(() => {
-    // The admin app and its shortcuts open a section directly: /platform?tab=growth
-    const saved = new URLSearchParams(window.location.search).get('tab') || lsGet('platform_tab', 'salons');
-    return NAV_ITEMS.some((i) => i.id === saved) ? saved : 'salons';
-  });
+  // Every section has its own link, /platform?tab=<id>. Plain /platform opens the last one used.
+  const [params, setParams] = useSearchParams();
+  const urlTab = params.get('tab');
+  const known = (id) => NAV_ITEMS.some((i) => i.id === id);
+  const lastTab = lsGet('platform_tab', 'salons');
+  const tab = [urlTab, lastTab].find(known) || 'salons';
+  useEffect(() => {
+    lsSet('platform_tab', tab);
+    if (urlTab !== tab) setParams({ tab }, { replace: true });
+  }, [tab, urlTab, setParams]);
   const isDesktop = () => typeof window !== 'undefined' && window.innerWidth >= 1024;
   const [navOpen, setNavOpen] = useState(() => isDesktop() && lsGet('platform_nav', '1') === '1');
   const [waUnread, setWaUnread] = useState(0);
-  const setTab = (id) => { setTabState(id); lsSet('platform_tab', id); if (!isDesktop()) setNavOpen(false); };
+  const closeNavOnPhone = () => { if (!isDesktop()) setNavOpen(false); };
   const toggleNav = () => setNavOpen((o) => { if (isDesktop()) lsSet('platform_nav', o ? '0' : '1'); return !o; });
 
   // Salon table state
@@ -129,6 +134,7 @@ export default function PlatformDashboardPage() {
   // Detail drawer state
   const [detail, setDetail] = useState(null);   // full /salons/:id payload
   const [detailLoading, setDetailLoading] = useState(false);
+  useEffect(() => { setDetail(null); }, [tab]); // browser Back can change the section while a salon is open
 
   // Modal state for override actions
   const [modal, setModal] = useState(null); // {type, salonId} | null
@@ -736,12 +742,12 @@ export default function PlatformDashboardPage() {
               <div key={g.label}>
                 <div className="px-3 pb-1 text-[10px] uppercase tracking-widest font-bold text-muted-foreground/70">{g.label}</div>
                 {g.items.map((it) => (
-                  <button key={it.id} type="button" onClick={() => setTab(it.id)} data-testid={`platform-nav-${it.id}`}
+                  <Link key={it.id} to={`/platform?tab=${it.id}`} onClick={closeNavOnPhone} aria-current={tab === it.id ? 'page' : undefined} data-testid={`platform-nav-${it.id}`}
                     className={`w-full flex items-center gap-2.5 px-3 py-2 rounded-lg text-sm font-medium transition-colors ${tab === it.id ? 'bg-primary/10 text-primary' : 'text-foreground/80 hover:bg-muted/60 hover:text-foreground'}`}>
                     <it.icon className="w-4 h-4 shrink-0" />
                     <span className="flex-1 text-left">{it.label}</span>
                     {it.badge === 'wa' && waUnread > 0 && <span className="min-w-[20px] h-5 px-1.5 rounded-full bg-emerald-500 text-white text-[11px] font-bold flex items-center justify-center">{waUnread}</span>}
-                  </button>
+                  </Link>
                 ))}
               </div>
             ))}
