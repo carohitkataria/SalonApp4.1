@@ -10,7 +10,10 @@
 		root * /srv
 		@static path /static/*
 		header @static Cache-Control "public, max-age=31536000, immutable"
-		header /index.html Cache-Control "no-cache"
+		# Every other address (/platform, /salon/...) serves index.html, so browsers
+		# must check for a new version or they keep showing the old site after an update.
+		@pages not path /static/*
+		header @pages Cache-Control "no-cache"
 		try_files {path} /index.html
 		file_server
 	}
